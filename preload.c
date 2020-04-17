@@ -11,15 +11,10 @@
 #include <linux/memfd.h>
 
 /* bits to get memfd_create to work */
-#define NOSECRET 1
-#ifndef NOSECRET
 #define MFD_SECRET 0x0008U
 #define MFD_SECRET_IOCTL '-'
 #define MFD_SECRET_EXCLUSIVE	_IOW(MFD_SECRET_IOCTL, 0x13, unsigned long)
 #define MFD_SECRET_UNCACHED	_IOW(MFD_SECRET_IOCTL, 0x14, unsigned long)
-#else
-#define MFD_SECRET 0
-#endif
 
 #define ASSERT(x) do { if (!(x)) { printf("ASSERTION failed at line %d\n", __LINE__); exit(1); } } while (0)
 
@@ -180,17 +175,23 @@ void __attribute__ ((constructor)) preload_setup(void)
 	void *p;
 	struct malloc_chunk *c;
 	const size_t msize = pad_request(sizeof(*m));
+	int use_secret = 1;
 
 	if (getenv("MALLOC_DEBUG") != NULL)
 		debug = 1;
+	if (getenv("NO_SECRET_MEM") != NULL)
+		use_secret = 0;
 
-	fd = memfd_create("secure", MFD_CLOEXEC|MFD_SECRET);
+	if (use_secret)
+		fd = memfd_create("secure", MFD_CLOEXEC|MFD_SECRET);
+	else
+		fd = memfd_create("secure", MFD_CLOEXEC);
 	check(fd < 0, "memfd_create");
 
-#ifndef NOSECRET
-	ret = ioctl(fd, MFD_SECRET_EXCLUSIVE);
-	check(ret < 0, "ioctl");
-#endif
+	if (use_secret) {
+		ret = ioctl(fd, MFD_SECRET_EXCLUSIVE);
+		check(ret < 0, "ioctl");
+	}
 
 	ret = ftruncate(fd, SEG_SIZE);
 	check(ret < 0, "ftruncate");
