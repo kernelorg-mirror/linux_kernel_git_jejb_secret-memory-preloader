@@ -213,12 +213,11 @@ static void alloc_segment(void)
 	if (m.seg == NULL) {
 		m.seg = seg;
 	} else {
-		for (sp = m.seg; sp->next == NULL; sp = sp->next)
+		for (sp = m.seg; sp->next != NULL; sp = sp->next)
 			;
 		sp->next = seg;
 	}
 	c = next_chunk(c);
-	printf("NEXT CHUNK %p\n", c);
 	c->head = (size_t)(((char *)p + SEG_SIZE) - (char *)c) | PINUSE_BIT;
 	c->prev_foot = ssize;
 	DEBUG("next chunk at 0x%p, head=%x, prev=%x\n", c, chunk_size(c), c->prev_foot);
@@ -236,7 +235,6 @@ void __attribute__ ((constructor)) preload_setup(void)
 	m.free.fd = &m.free;
 	m.free.bk = &m.free;
 	m.seg = NULL;
-	alloc_segment();
 }
 
 static struct malloc_chunk *find_free(size_t size)
@@ -258,10 +256,13 @@ static void split_free_chunk(struct malloc_chunk *c, size_t size)
 	struct malloc_chunk *new_c, *n;
 	size_t csize = chunk_size(c);
 
-	if (csize == size) {
+	if (csize - size < pad_request(1)) {
 		/* nothing to split, just give everything up */
 		unlink_free_chunk(c);
 		c->head |= CINUSE_BIT;
+		new_c = next_chunk(c);
+		if (new_c)
+			new_c->head |= PINUSE_BIT;
 		return;
 	}
 
@@ -289,9 +290,9 @@ static void *dlmalloc(size_t size)
 	size = pad_request(size);
 	c = find_free(size);
 	if (c == NULL) {
-		printf("failed to find free\n");
-		/* FIXME ADD MORE */
-		return NULL;
+		alloc_segment();
+		c = find_free(size);
+		ASSERT(c != NULL);
 	}
 	DEBUG("found chunk 0x%p\n", c);
 
@@ -304,7 +305,7 @@ void *CRYPTO_malloc(size_t size, const char *file, int line)
 	void *ret = NULL;
 	if (size < SEG_SIZE)
 		ret = dlmalloc(size);
-	DEBUG("in crypto malloc from %s:%d =%p\n", file, line, ret);
+	DEBUG("in crypto malloc from %s:%d size=%x ret=%p\n", file, line, size, ret);
 	show_segment();
 	return ret;
 }
@@ -313,7 +314,7 @@ void CRYPTO_free(void *ptr, const char *file, int line)
 {
 	struct malloc_chunk *c, *n;
 
-	DEBUG("in crypto free from %s:%d\n", file, line);
+	DEBUG("in crypto free from %s:%d; ptr=%p\n", file, line, ptr);
 	if (ptr == NULL)
 		return;
 
@@ -323,7 +324,7 @@ void CRYPTO_free(void *ptr, const char *file, int line)
 
 	n = next_chunk(c);
 	DEBUG("free c=%p, n=%p, next_in_use=%d, prev_in_use=%d\n",
-	       c,n,in_use(n),prev_in_use(c));
+	       c,n,n && in_use(n),prev_in_use(c));
 
 	/* now check for consolidation with previous */
 	if (!prev_in_use(c)) {

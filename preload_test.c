@@ -15,7 +15,7 @@ static void *myalloc(void)
 
 int main(int argc, const char *argv[])
 {
-	void *mem[7];
+	void *mem[50];
 	int i;
 
 	printf("\nAlloc array\n\n");
@@ -62,6 +62,39 @@ int main(int argc, const char *argv[])
 		OPENSSL_free(mem[i]);
 
 	
+	printf("\nForce Allocation across the segment boundary\n\n");
+	mem[0] = OPENSSL_malloc(0x1ff000);
+
+	for (i = 1; i < ARRAY_SIZE(mem); i++)
+		mem[i] = myalloc();
+
+	printf("\nFree *2\n\n");
+	for (i = 0; i < ARRAY_SIZE(mem); i += 2)
+		OPENSSL_free(mem[i]);
+	printf("\nFree holes\n\n");
+	for (i = 1; i < ARRAY_SIZE(mem); i += 2)
+		OPENSSL_free(mem[i]);
+
+	printf("\nFail oversize allocation\n\n");
+	mem[0] = OPENSSL_malloc(2*1024*1024);
+	if (mem[0] != NULL)
+		printf("FAILED\n");
+
+	printf("\n100 Random allocations and frees\n\n");
+
+	memset(mem, 0, sizeof(mem));
+
+	for (i = 0; i < 300; i++) {
+		int j = random()%ARRAY_SIZE(mem);
+		if (mem[j]) {
+			OPENSSL_free(mem[j]);
+			mem[j] = NULL;
+		} else {
+			mem[j] = myalloc();
+		}
+	}
+	for (i = 0; i < ARRAY_SIZE(mem); i++)
+		OPENSSL_free(mem[i]);
 
 	exit(0);
 }
