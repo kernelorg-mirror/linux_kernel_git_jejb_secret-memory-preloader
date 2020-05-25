@@ -327,7 +327,7 @@ void *CRYPTO_malloc(size_t size, const char *file, int line)
 	void *ret = NULL;
 	if (size < SEG_SIZE)
 		ret = dlmalloc(size);
-	INFO("in crypto malloc from %s:%d size=%x ret=%p\n", file, line, size, ret);
+	INFO("in crypto malloc from %s:%d %zu@%p\n", file, line, size, ret);
 	show_segment();
 	return ret;
 }
@@ -336,7 +336,7 @@ void CRYPTO_free(void *ptr, const char *file, int line)
 {
 	struct malloc_chunk *c, *n;
 
-	INFO("in crypto free from %s:%d; ptr=%p\n", file, line, ptr);
+	INFO("in crypto free from %s:%d: %p\n", file, line, ptr);
 	if (ptr == NULL)
 		return;
 
