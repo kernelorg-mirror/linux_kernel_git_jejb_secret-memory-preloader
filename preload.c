@@ -380,3 +380,11 @@ void CRYPTO_free(void *ptr, const char *file, int line)
 	c->h.head &= ~CINUSE_BIT;
 	show_segment();
 }
+
+void CRYPTO_clear_free(void *str, size_t num, const char *file, int line)
+{
+    if (str == NULL)
+        return;
+
+    CRYPTO_free(str, file, line);
+}
