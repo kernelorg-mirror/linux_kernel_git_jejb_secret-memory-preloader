@@ -170,7 +170,7 @@ static void show_segment(void)
 	for (i = 0, seg = m.seg; seg != NULL; i++, seg = seg->next) {
 		printf("SHOW SEGMENT %i\n", i);
 		for (c = (struct malloc_chunk *)seg->base; c != NULL; c = next_chunk(c)) {
-			printf("%p:%d:%d:%04x:%04x", c, in_use(c), prev_in_use(c),
+			printf("%p:%d:%d:%zu:%zu", c, in_use(c), prev_in_use(c),
 			       c->h.prev_foot, chunk_size(c));
 			if (!in_use(c))
 				printf(":%p:%p", c->fd, c->bk);
@@ -227,7 +227,7 @@ static void alloc_segment(void)
 	c = next_chunk(c);
 	c->h.head = (size_t)(((char *)p + SEG_SIZE) - (char *)c) | PINUSE_BIT;
 	c->h.prev_foot = ssize;
-	DEBUG("next chunk at 0x%p, head=%x, prev=%x\n", c, chunk_size(c), c->h.prev_foot);
+	DEBUG("next chunk at 0x%p, head=%zu, prev=%zu\n", c, chunk_size(c), c->h.prev_foot);
 
 	link_free_chunk(c);
 }
